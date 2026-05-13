@@ -210,51 +210,69 @@ impl Database {
         }))
     }
 
-    pub fn get_recent_sessions(&self, limit: usize) -> SqlResult<Vec<Session>> {
+    pub fn get_recent_sessions(&self, limit: usize, since: Option<DateTime<Local>>) -> SqlResult<Vec<Session>> {
         let conn = self.conn.lock().unwrap();
-        let mut stmt = conn.prepare(
-            "SELECT id, agent_type, model, started_at, ended_at, tokens_used, cost_estimate
-             FROM sessions ORDER BY started_at DESC LIMIT ?1"
-        )?;
+        let mut sessions = Vec::new();
 
-        let rows = stmt.query_map(params![limit as i64], |row| {
-            let id: i64 = row.get(0)?;
-            let agent_str: String = row.get(1)?;
-            let model: String = row.get(2)?;
-            let started_str: String = row.get(3)?;
-            let ended_str: Option<String> = row.get(4)?;
-            let tokens_used: Option<i64> = row.get(5)?;
-            let cost_estimate: Option<f64> = row.get(6)?;
+        if let Some(since_dt) = since {
+            let since_str = since_dt.to_rfc3339();
+            let mut stmt = conn.prepare(
+                "SELECT id, agent_type, model, started_at, ended_at, tokens_used, cost_estimate
+                 FROM sessions WHERE started_at >= ?1 ORDER BY started_at DESC LIMIT ?2"
+            )?;
+            let mut rows = stmt.query(params![since_str, limit as i64])?;
+            while let Some(row) = rows.next()? {
+                sessions.push(Self::row_to_session(row)?);
+            }
+        } else {
+            let mut stmt = conn.prepare(
+                "SELECT id, agent_type, model, started_at, ended_at, tokens_used, cost_estimate
+                 FROM sessions ORDER BY started_at DESC LIMIT ?1"
+            )?;
+            let mut rows = stmt.query(params![limit as i64])?;
+            while let Some(row) = rows.next()? {
+                sessions.push(Self::row_to_session(row)?);
+            }
+        }
 
-            let agent_type = match agent_str.as_str() {
-                "ClaudeCode" => AgentType::ClaudeCode,
-                "Codex" => AgentType::Codex,
-                "Cursor" => AgentType::Cursor,
-                _ => AgentType::ClaudeCode,
-            };
+        Ok(sessions)
+    }
 
-            let started_at = DateTime::parse_from_rfc3339(&started_str)
+    fn row_to_session(row: &rusqlite::Row) -> rusqlite::Result<Session> {
+        let id: i64 = row.get(0)?;
+        let agent_str: String = row.get(1)?;
+        let model: String = row.get(2)?;
+        let started_str: String = row.get(3)?;
+        let ended_str: Option<String> = row.get(4)?;
+        let tokens_used: Option<i64> = row.get(5)?;
+        let cost_estimate: Option<f64> = row.get(6)?;
+
+        let agent_type = match agent_str.as_str() {
+            "ClaudeCode" => AgentType::ClaudeCode,
+            "Codex" => AgentType::Codex,
+            "Cursor" => AgentType::Cursor,
+            _ => AgentType::ClaudeCode,
+        };
+
+        let started_at = DateTime::parse_from_rfc3339(&started_str)
+            .map(|dt| dt.with_timezone(&Local))
+            .unwrap_or_else(|_| Local::now());
+
+        let ended_at = ended_str.and_then(|s| {
+            DateTime::parse_from_rfc3339(&s)
                 .map(|dt| dt.with_timezone(&Local))
-                .unwrap_or_else(|_| Local::now());
+                .ok()
+        });
 
-            let ended_at = ended_str.and_then(|s| {
-                DateTime::parse_from_rfc3339(&s)
-                    .map(|dt| dt.with_timezone(&Local))
-                    .ok()
-            });
-
-            Ok(Session {
-                id,
-                agent_type,
-                model,
-                started_at,
-                ended_at,
-                tokens_used: tokens_used.map(|t| t as u64),
-                cost_estimate,
-            })
-        })?;
-
-        rows.collect()
+        Ok(Session {
+            id,
+            agent_type,
+            model,
+            started_at,
+            ended_at,
+            tokens_used: tokens_used.map(|t| t as u64),
+            cost_estimate,
+        })
     }
 
     fn estimate_cost(tokens: u64, agent_type: &AgentType) -> f64 {

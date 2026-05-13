@@ -73,6 +73,12 @@ pub fn build_cli() -> App<'static, 'static> {
                         .long("limit")
                         .default_value("10")
                         .help("Number of sessions to show"),
+                )
+                .arg(
+                    clap::Arg::with_name("since")
+                        .long("since")
+                        .default_value("")
+                        .help("Filter sessions since YYYY-MM-DD"),
                 ),
         )
         .arg(

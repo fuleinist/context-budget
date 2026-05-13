@@ -1,7 +1,7 @@
 mod cli;
 mod db;
 
-use chrono::Local;
+use chrono::{Local, NaiveDate};
 use cli::{build_cli, SessionStatus};
 use db::{AgentType, Database};
 
@@ -63,7 +63,12 @@ fn main() {
                     .unwrap_or("10")
                     .parse()
                     .unwrap_or(10);
-                handle_history(&db, limit, json);
+                let since = subcommand
+                    .value_of("since")
+                    .filter(|s| !s.is_empty())
+                    .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+                    .map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_local_timezone(Local).unwrap().with_timezone(&Local));
+                handle_history(&db, limit, since, json);
             }
             _ => {
                 eprintln!("Unknown subcommand");
@@ -202,8 +207,8 @@ fn handle_end(db: &Database, json: bool) {
     }
 }
 
-fn handle_history(db: &Database, limit: usize, json: bool) {
-    match db.get_recent_sessions(limit) {
+fn handle_history(db: &Database, limit: usize, since: Option<chrono::DateTime<Local>>, json: bool) {
+    match db.get_recent_sessions(limit, since) {
         Ok(sessions) => {
             if json {
                 serde_json::to_writer(std::io::stdout(), &sessions).ok();
