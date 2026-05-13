@@ -105,20 +105,18 @@ fn main() {
                         alert,
                     );
                 }
+            } else if json {
+                println!(
+                    "{{\"agent\":\"{}\",\"context_window\":{}}}",
+                    agent_type.display_name(),
+                    context_window
+                );
             } else {
-                if json {
-                    println!(
-                        "{{\"agent\":\"{}\",\"context_window\":{}}}",
-                        agent_type.display_name(),
-                        context_window
-                    );
-                } else {
-                    println!(
-                        "Agent: {} | Context window: {} tokens",
-                        agent_type.display_name(),
-                        context_window
-                    );
-                }
+                println!(
+                    "Agent: {} | Context window: {} tokens",
+                    agent_type.display_name(),
+                    context_window
+                );
             }
         } else {
             handle_status(&db, json);
@@ -198,12 +196,10 @@ fn handle_end(db: &Database, json: bool) {
             println!("  Duration: {}s", duration_secs);
             println!("  Est. cost: ${:.4}", session.cost_estimate.unwrap_or(0.0));
         }
+    } else if json {
+        println!("{{\"error\":\"No active session to end\"}}");
     } else {
-        if json {
-            println!("{{\"error\":\"No active session to end\"}}");
-        } else {
-            println!("No active session to end.");
-        }
+        println!("No active session to end.");
     }
 }
 
