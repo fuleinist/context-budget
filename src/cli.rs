@@ -63,6 +63,18 @@ pub fn build_cli() -> App<'static, 'static> {
         .subcommand(
             SubCommand::with_name("status").about("Show current session status"),
         )
+        .subcommand(
+            SubCommand::with_name("update")
+                .about("Update current token count")
+                .arg(
+                    clap::Arg::with_name("count")
+                        .short("c")
+                        .long("count")
+                        .required(true)
+                        .takes_value(true)
+                        .help("Current token count"),
+                ),
+        )
         .subcommand(SubCommand::with_name("end").about("End current session"))
         .subcommand(
             SubCommand::with_name("history")

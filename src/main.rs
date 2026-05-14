@@ -50,6 +50,27 @@ fn main() {
                     }
                 }
             }
+            "update" => {
+                let subcommand = matches.subcommand_matches("update").unwrap();
+                let tokens: u64 = subcommand
+                    .value_of("count")
+                    .unwrap()
+                    .parse()
+                    .unwrap_or(0);
+                match db.update_tokens(tokens) {
+                    Ok(_) => {
+                        if json {
+                            println!("{{\"updated\":true,\"tokens\":{}}}", tokens);
+                        } else {
+                            println!("Updated token count: {}", tokens);
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to update tokens: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
             "status" => {
                 handle_status(&db, json);
             }
