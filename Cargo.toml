@@ -5,6 +5,16 @@ edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[lib]
+name = "context_budget"
+path = "src/lib.rs"
+
+[[test]]
+name = "test_update"
+path = "tests/test_update.rs"
+
+[dev-dependencies]
+
 [dependencies]
 clap = "2.33"
 rusqlite = { version = "0.28", features = ["bundled"] }
