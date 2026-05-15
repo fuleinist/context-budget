@@ -210,6 +210,38 @@ impl Database {
         }))
     }
 
+    pub fn get_avg_usage_rate(&self) -> SqlResult<Option<f64>> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT tokens_used, ended_at, started_at FROM sessions WHERE ended_at IS NOT NULL AND tokens_used IS NOT NULL ORDER BY ended_at DESC LIMIT 10"
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut total_tokens: i64 = 0;
+        let mut total_secs: i64 = 0;
+        let mut count = 0;
+        while let Some(row) = rows.next()? {
+            let tokens: i64 = row.get(0)?;
+            let ended_str: String = row.get(1)?;
+            let started_str: String = row.get(2)?;
+            if let (Ok(ended), Ok(started)) = (
+                DateTime::parse_from_rfc3339(&ended_str),
+                DateTime::parse_from_rfc3339(&started_str),
+            ) {
+                let duration = ended.signed_duration_since(started);
+                if duration.num_seconds() > 0 {
+                    total_tokens += tokens;
+                    total_secs += duration.num_seconds();
+                    count += 1;
+                }
+            }
+        }
+        if count > 0 {
+            Ok(Some(total_tokens as f64 / total_secs as f64))
+        } else {
+            Ok(None)
+        }
+    }
+
     pub fn get_recent_sessions(&self, limit: usize, since: Option<DateTime<Local>>) -> SqlResult<Vec<Session>> {
         let conn = self.conn.lock().unwrap();
         let mut sessions = Vec::new();

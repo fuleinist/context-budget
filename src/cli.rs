@@ -77,6 +77,17 @@ pub fn build_cli() -> App<'static, 'static> {
         )
         .subcommand(SubCommand::with_name("end").about("End current session"))
         .subcommand(
+            SubCommand::with_name("predict")
+                .about("Predict token usage and session duration")
+                .arg(
+                    clap::Arg::with_name("hours")
+                        .short("h")
+                        .long("hours")
+                        .default_value("1")
+                        .help("Hours to predict ahead"),
+                ),
+        )
+        .subcommand(
             SubCommand::with_name("history")
                 .about("Show session history")
                 .arg(

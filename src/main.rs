@@ -91,6 +91,15 @@ fn main() {
                     .map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_local_timezone(Local).unwrap().with_timezone(&Local));
                 handle_history(&db, limit, since, json);
             }
+            "predict" => {
+                let subcommand = matches.subcommand_matches("predict").unwrap();
+                let hours: f64 = subcommand
+                    .value_of("hours")
+                    .unwrap_or("1")
+                    .parse()
+                    .unwrap_or(1.0);
+                handle_predict(&db, hours, json);
+            }
             _ => {
                 eprintln!("Unknown subcommand");
                 std::process::exit(1);
@@ -255,6 +264,59 @@ fn handle_history(db: &Database, limit: usize, since: Option<chrono::DateTime<Lo
         Err(e) => {
             eprintln!("Failed to get session history: {}", e);
             std::process::exit(1);
+        }
+    }
+}
+
+fn handle_predict(db: &Database, hours: f64, json: bool) {
+    let (agent_type, current_tokens) = match db.get_active_session() {
+        Ok(Some((_, at, _, _, tokens))) => (at, tokens),
+        Ok(None) => {
+            eprintln!("No active session. Run `context-budget start` first.");
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("Failed to get session: {}", e);
+            std::process::exit(1);
+        }
+    };
+    let context_window = agent_type.context_window();
+    let rate = db.get_avg_usage_rate().unwrap_or(None);
+    let rate = rate.unwrap_or(1000.0);
+    let secs = (hours * 3600.0) as i64;
+    let predicted = current_tokens as f64 + (rate * secs as f64);
+    let percent = (predicted / context_window as f64) * 100.0;
+    let cost = predicted * 0.000015;
+    if json {
+        println!(
+            "{{\"current_tokens\":{},\"rate_per_sec\":{:.2},\"predicted_tokens\":{:.0},\"context_window\":{},\"percent_used\":{:.1},\"cost_estimate\":{:.4}}}",
+            current_tokens,
+            rate,
+            predicted,
+            context_window,
+            percent,
+            cost
+        );
+    } else {
+        println!();
+        println!("+-----------------------------------+");
+        println!("|       USAGE PREDICTION             |");
+        println!("+-----------------------------------+");
+        println!("| Current tokens: {:>15} |", current_tokens);
+        println!("| Rate (avg/sec): {:>15.2} |", rate);
+        println!("| Predicting:     {:>15.0}h |", hours);
+        println!("+-----------------------------------+");
+        println!("| Predicted:      {:>15.0} |", predicted as u64);
+        println!("| Context window: {:>15} |", context_window);
+        println!("| Percent used:   {:>15.1}% |", percent);
+        println!("| Est. cost:       {:>15.4} |", cost);
+        println!("+-----------------------------------+");
+        if percent >= 90.0 {
+            println!("\x1b[91mWARNING: Likely to exceed context limit!\x1b[0m");
+        } else if percent >= 75.0 {
+            println!("\x1b[93mCAUTION: Approaching context limit.\x1b[0m");
+        } else {
+            println!("\x1b[92mSafe: Within context limits.\x1b[0m");
         }
     }
 }
