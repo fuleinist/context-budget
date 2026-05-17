@@ -9,6 +9,7 @@ pub enum AgentType {
     ClaudeCode,
     Codex,
     Cursor,
+    OpenAI,
 }
 
 impl AgentType {
@@ -17,6 +18,7 @@ impl AgentType {
             "claude-code" | "claude" => Some(AgentType::ClaudeCode),
             "codex" => Some(AgentType::Codex),
             "cursor" => Some(AgentType::Cursor),
+            "openai" | "o1" | "o3" | "o4" => Some(AgentType::OpenAI),
             _ => None,
         }
     }
@@ -26,6 +28,7 @@ impl AgentType {
             AgentType::ClaudeCode => 200_000,
             AgentType::Codex => 128_000,
             AgentType::Cursor => 100_000,
+            AgentType::OpenAI => 128_000,
         }
     }
 
@@ -34,6 +37,7 @@ impl AgentType {
             AgentType::ClaudeCode => "Claude Code",
             AgentType::Codex => "Codex",
             AgentType::Cursor => "Cursor",
+            AgentType::OpenAI => "OpenAI",
         }
     }
 }
@@ -137,6 +141,7 @@ impl Database {
                     "ClaudeCode" => AgentType::ClaudeCode,
                     "Codex" => AgentType::Codex,
                     "Cursor" => AgentType::Cursor,
+                    "OpenAI" => AgentType::OpenAI,
                     _ => AgentType::ClaudeCode,
                 };
                 let started_at = DateTime::parse_from_rfc3339(&started_str)
@@ -184,6 +189,7 @@ impl Database {
             "ClaudeCode" => AgentType::ClaudeCode,
             "Codex" => AgentType::Codex,
             "Cursor" => AgentType::Cursor,
+            "OpenAI" => AgentType::OpenAI,
             _ => AgentType::ClaudeCode,
         };
 
@@ -283,6 +289,7 @@ impl Database {
             "ClaudeCode" => AgentType::ClaudeCode,
             "Codex" => AgentType::Codex,
             "Cursor" => AgentType::Cursor,
+            "OpenAI" => AgentType::OpenAI,
             _ => AgentType::ClaudeCode,
         };
 
@@ -312,6 +319,7 @@ impl Database {
             AgentType::ClaudeCode => 0.000015,
             AgentType::Codex => 0.000020,
             AgentType::Cursor => 0.000018,
+            AgentType::OpenAI => 0.000015,
         };
         tokens as f64 * per_token
     }
