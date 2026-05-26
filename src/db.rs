@@ -316,10 +316,10 @@ impl Database {
 
     fn estimate_cost(tokens: u64, agent_type: &AgentType) -> f64 {
         let per_token = match agent_type {
-            AgentType::ClaudeCode => 0.000015,
-            AgentType::Codex => 0.000020,
-            AgentType::Cursor => 0.000018,
-            AgentType::OpenAI => 0.000015,
+            AgentType::ClaudeCode => 3.0 / 1_000_000.0,  // $3/M input
+            AgentType::Codex => 2.5 / 1_000_000.0,       // GPT-4o: $2.50/M input
+            AgentType::Cursor => 0.000015,                // ~$15/M (mid-range estimate)
+            AgentType::OpenAI => 15.0 / 1_000_000.0,    // o1: $15/M input
         };
         tokens as f64 * per_token
     }
