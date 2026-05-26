@@ -5,6 +5,16 @@ use chrono::{Local, NaiveDate};
 use cli::{build_cli, SessionStatus};
 use db::{AgentType, Database};
 
+/// Cost per token by agent type (input tokens, USD)
+fn cost_per_token(agent_type: &AgentType) -> f64 {
+    match agent_type {
+        AgentType::ClaudeCode => 3.0 / 1_000_000.0, // $3/M
+        AgentType::Codex => 2.5 / 1_000_000.0,    // $2.50/M (GPT-4o)
+        AgentType::Cursor => 0.000015,              // ~mid-range estimate
+        AgentType::OpenAI => 15.0 / 1_000_000.0,  // o1 at $15/M
+    }
+}
+
 fn main() {
     let matches = build_cli().get_matches();
 
@@ -286,7 +296,7 @@ fn handle_predict(db: &Database, hours: f64, json: bool) {
     let secs = (hours * 3600.0) as i64;
     let predicted = current_tokens as f64 + (rate * secs as f64);
     let percent = (predicted / context_window as f64) * 100.0;
-    let cost = predicted * 0.000015;
+    let cost = predicted * cost_per_token(&agent_type);
     if json {
         println!(
             "{{\"current_tokens\":{},\"rate_per_sec\":{:.2},\"predicted_tokens\":{:.0},\"context_window\":{},\"percent_used\":{:.1},\"cost_estimate\":{:.4}}}",
