@@ -103,6 +103,35 @@ impl Database {
         let now = Local::now();
         let now_str = now.to_rfc3339();
 
+        // Gracefully close any existing active session so its history row is
+        // not orphaned (ended_at / tokens_used / cost_estimate left NULL).
+        let prev: Option<(i64, String, i64)> = {
+            let mut stmt = conn.prepare(
+                "SELECT session_id, agent_type, tokens_used FROM active_session",
+            )?;
+            match stmt.query_row([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?))
+            }) {
+                Ok(v) => Some(v),
+                Err(rusqlite::Error::QueryReturnedNoRows) => None,
+                Err(e) => return Err(e),
+            }
+        };
+        if let Some((prev_id, prev_agent_str, prev_tokens)) = prev {
+            let prev_agent = match prev_agent_str.as_str() {
+                "ClaudeCode" => AgentType::ClaudeCode,
+                "Codex" => AgentType::Codex,
+                "Cursor" => AgentType::Cursor,
+                "OpenAI" => AgentType::OpenAI,
+                _ => AgentType::ClaudeCode,
+            };
+            let prev_cost = Self::estimate_cost(prev_tokens as u64, &prev_agent);
+            conn.execute(
+                "UPDATE sessions SET ended_at = ?1, tokens_used = ?2, cost_estimate = ?3 WHERE id = ?4",
+                params![now_str, prev_tokens, prev_cost, prev_id],
+            )?;
+        }
+
         conn.execute("DELETE FROM active_session", [])?;
 
         conn.execute(
